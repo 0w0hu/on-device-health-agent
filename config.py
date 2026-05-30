@@ -1,0 +1,4 @@
+MIMOE_BASE_URL = "http://localhost:8083/v1"
+MODEL_NAME = "qwen3-4b"
+TEMPERATURE = 0.3
+BASELINE_DAYS = 7
