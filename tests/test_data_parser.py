@@ -34,6 +34,21 @@ MINIMAL_XML = """<?xml version="1.0" encoding="UTF-8"?>
           startDate="2026-05-29 08:00:00 +0800"
           endDate="2026-05-29 09:00:00 +0800"
           value="5000"/>
+  <Record type="HKQuantityTypeIdentifierOxygenSaturation"
+          sourceName="Apple Watch" unit="%"
+          startDate="2026-05-29 03:00:00 +0800"
+          endDate="2026-05-29 03:00:00 +0800"
+          value="0.971"/>
+  <Record type="HKQuantityTypeIdentifierRespiratoryRate"
+          sourceName="Apple Watch" unit="count/min"
+          startDate="2026-05-29 03:00:00 +0800"
+          endDate="2026-05-29 03:00:00 +0800"
+          value="15.8"/>
+  <Record type="HKQuantityTypeIdentifierAppleSleepingWristTemperature"
+          sourceName="Apple Watch" unit="degC"
+          startDate="2026-05-29 03:00:00 +0800"
+          endDate="2026-05-29 03:00:00 +0800"
+          value="0.6"/>
 </HealthData>"""
 
 TARGET = date(2026, 5, 29)
@@ -93,9 +108,84 @@ def test_file_not_found():
         parse_export("does_not_exist.xml", TARGET)
 
 
-def test_returns_all_five_metric_keys(xml_file):
+def test_returns_all_metric_keys(xml_file):
     result = parse_export(xml_file, TARGET)
-    assert set(result.keys()) == {"hrv", "rhr", "sleep", "active_calories", "steps"}
+    assert set(result.keys()) == {"hrv", "rhr", "sleep", "sleep_core", "sleep_deep", "sleep_rem",
+                                   "active_calories", "steps", "spo2", "respiratory_rate", "wrist_temp"}
+
+
+STAGED_SLEEP_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<HealthData locale="en_US">
+  <Record type="HKCategoryTypeIdentifierSleepAnalysis"
+          sourceName="Apple Watch" value="HKCategoryValueSleepAnalysisAsleepCore"
+          startDate="2026-05-28 23:00:00 +0800" endDate="2026-05-29 03:00:00 +0800"/>
+  <Record type="HKCategoryTypeIdentifierSleepAnalysis"
+          sourceName="Apple Watch" value="HKCategoryValueSleepAnalysisAsleepDeep"
+          startDate="2026-05-29 03:00:00 +0800" endDate="2026-05-29 05:00:00 +0800"/>
+  <Record type="HKCategoryTypeIdentifierSleepAnalysis"
+          sourceName="Apple Watch" value="HKCategoryValueSleepAnalysisAsleepREM"
+          startDate="2026-05-29 05:00:00 +0800" endDate="2026-05-29 07:00:00 +0800"/>
+</HealthData>"""
+
+
+@pytest.fixture
+def staged_xml_file(tmp_path):
+    f = tmp_path / "staged.xml"
+    f.write_text(STAGED_SLEEP_XML, encoding="utf-8")
+    return str(f)
+
+
+def test_sleep_stages_sum_to_total(staged_xml_file):
+    result = parse_export(staged_xml_file, TARGET)
+    total = sum(r["value"] for r in result["sleep"])
+    core = sum(r["value"] for r in result["sleep_core"])
+    deep = sum(r["value"] for r in result["sleep_deep"])
+    rem = sum(r["value"] for r in result["sleep_rem"])
+    assert total == pytest.approx(core + deep + rem)
+    assert total == pytest.approx(8.0)
+
+
+def test_sleep_core_hours(staged_xml_file):
+    result = parse_export(staged_xml_file, TARGET)
+    assert sum(r["value"] for r in result["sleep_core"]) == pytest.approx(4.0)
+
+
+def test_sleep_deep_hours(staged_xml_file):
+    result = parse_export(staged_xml_file, TARGET)
+    assert sum(r["value"] for r in result["sleep_deep"]) == pytest.approx(2.0)
+
+
+def test_sleep_rem_hours(staged_xml_file):
+    result = parse_export(staged_xml_file, TARGET)
+    assert sum(r["value"] for r in result["sleep_rem"]) == pytest.approx(2.0)
+
+
+def test_unspecified_sleep_not_in_stages(xml_file):
+    result = parse_export(xml_file, TARGET)
+    # MINIMAL_XML has AsleepUnspecified — goes to sleep total but not any stage bucket
+    assert len(result["sleep"]) == 1
+    assert len(result["sleep_rem"]) == 0
+    assert len(result["sleep_deep"]) == 0
+    assert len(result["sleep_core"]) == 0
+
+
+def test_parses_spo2(xml_file):
+    result = parse_export(xml_file, TARGET)
+    assert len(result["spo2"]) == 1
+    assert result["spo2"][0]["value"] == pytest.approx(0.971)
+    assert result["spo2"][0]["date"] == TARGET
+
+
+def test_parses_respiratory_rate(xml_file):
+    result = parse_export(xml_file, TARGET)
+    assert len(result["respiratory_rate"]) == 1
+    assert result["respiratory_rate"][0]["value"] == pytest.approx(15.8)
+
+
+def test_parses_wrist_temp(xml_file):
+    result = parse_export(xml_file, TARGET)
+    assert len(result["wrist_temp"]) == 1
+    assert result["wrist_temp"][0]["value"] == pytest.approx(0.6)
 
 
 def test_skips_malformed_record(tmp_path):
