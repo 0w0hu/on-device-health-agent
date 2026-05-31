@@ -28,7 +28,7 @@ Provide a recovery assessment and training recommendation for today."""
 
 
 class HealthInsight(BaseModel):
-    recovery_score: int = Field(description="Recovery score 0-100")
+    recovery_score: int = Field(ge=0, le=100, description="Recovery score 0-100")
     recovery_level: Literal["low", "moderate", "high"]
     hrv_signal: str = Field(description="Plain-language HRV interpretation")
     sleep_quality: Literal["poor", "fair", "good", "excellent"]
