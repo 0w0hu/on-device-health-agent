@@ -96,3 +96,24 @@ def test_file_not_found():
 def test_returns_all_five_metric_keys(xml_file):
     result = parse_export(xml_file, TARGET)
     assert set(result.keys()) == {"hrv", "rhr", "sleep", "active_calories", "steps"}
+
+
+def test_skips_malformed_record(tmp_path):
+    # A record missing endDate should be skipped, not crash
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<HealthData locale="en_US">
+  <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN"
+          sourceName="Apple Watch" unit="ms"
+          startDate="2026-05-29 07:30:00 +0800"
+          endDate="2026-05-29 07:30:00 +0800"
+          value="45.2"/>
+  <Record type="HKQuantityTypeIdentifierHeartRateVariabilitySDNN"
+          sourceName="Apple Watch" unit="ms"
+          value="99.9"/>
+</HealthData>"""
+    f = tmp_path / "export.xml"
+    f.write_text(xml, encoding="utf-8")
+    result = parse_export(str(f), date(2026, 5, 29))
+    # Only the valid record should be present; malformed one silently skipped
+    assert len(result["hrv"]) == 1
+    assert result["hrv"][0]["value"] == pytest.approx(45.2)

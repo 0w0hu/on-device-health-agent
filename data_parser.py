@@ -1,6 +1,5 @@
 import xml.etree.ElementTree as ET
 from datetime import datetime, date, timedelta
-from typing import Optional
 
 METRIC_TYPES = {
     "hrv": "HKQuantityTypeIdentifierHeartRateVariabilitySDNN",
@@ -49,19 +48,27 @@ def parse_export(xml_path: str, target_date: date, days_back: int = 7) -> dict:
 
         key = _TYPE_TO_KEY[rec_type]
 
-        if key == "sleep":
-            value_str = record.get("value", "")
-            if value_str not in SLEEP_ASLEEP_VALUES:
-                continue
-            end_str = record.get("endDate", "")
-            start_str = record.get("startDate", "")
-            rec_date = _parse_date(end_str)
-            hours = (_parse_dt(end_str) - _parse_dt(start_str)).total_seconds() / 3600
-            value = hours
-        else:
-            start_str = record.get("startDate", "")
-            rec_date = _parse_date(start_str)
-            value = float(record.get("value", 0))
+        try:
+            if key == "sleep":
+                value_str = record.get("value", "")
+                if value_str not in SLEEP_ASLEEP_VALUES:
+                    continue
+                end_str = record.get("endDate", "")
+                start_str = record.get("startDate", "")
+                rec_date = _parse_date(end_str)
+                hours = (_parse_dt(end_str) - _parse_dt(start_str)).total_seconds() / 3600
+                if hours <= 0:
+                    continue
+                value = hours
+            else:
+                start_str = record.get("startDate", "")
+                rec_date = _parse_date(start_str)
+                raw = record.get("value")
+                if raw is None:
+                    continue
+                value = float(raw)
+        except (TypeError, ValueError):
+            continue
 
         if start_date <= rec_date <= target_date:
             records[key].append({"date": rec_date, "value": value})
