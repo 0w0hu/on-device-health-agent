@@ -82,6 +82,10 @@ def test_trend_pct_zero_baseline():
     assert trend_pct(50.0, 0.0) is None
 
 
+def test_trend_pct_zero_change():
+    assert trend_pct(50.0, 50.0) == pytest.approx(0.0)
+
+
 # --- build_summary ---
 
 def test_build_summary_returns_all_keys():
@@ -115,6 +119,10 @@ def test_build_summary_values():
     assert summary["hrv_baseline"] == 50.0
     assert summary["hrv_change"] == pytest.approx(-12.0)
     assert summary["sleep_hours"] == 6.0
+    assert summary["active_calories"] == 200
+    assert summary["steps"] == 4000
+    assert isinstance(summary["steps"], int)
+    assert isinstance(summary["active_calories"], int)
 
 
 def test_build_summary_none_when_metric_missing():

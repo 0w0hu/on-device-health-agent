@@ -37,8 +37,11 @@ def trend_pct(today: Optional[float], baseline: Optional[float]) -> Optional[flo
     return round(((today - baseline) / baseline) * 100, 1)
 
 
-def _fmt(v: Optional[float], decimals: int = 1) -> Optional[float]:
-    return round(v, decimals) if v is not None else None
+def _fmt(v: Optional[float], decimals: int = 1):
+    if v is None:
+        return None
+    rounded = round(v, decimals)
+    return int(rounded) if decimals == 0 else rounded
 
 
 def build_summary(parsed: dict, target_date: date) -> dict:
